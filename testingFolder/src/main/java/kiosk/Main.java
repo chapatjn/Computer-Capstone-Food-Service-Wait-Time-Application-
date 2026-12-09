@@ -1,9 +1,11 @@
 package kiosk;
 
+import java.io.File;
 import java.sql.SQLException;
 import java.util.Map;
 
 import io.javalin.Javalin;
+import io.javalin.http.staticfiles.Location;
 
 /**
  * Entry point. Starts the web server and defines the routes (URLs).
@@ -40,6 +42,11 @@ public class Main {
         // Reads the stored snapshots and computes peak times + projections
         AnalyticsService analytics = new AnalyticsService(db);
 
+        // Find the website folder so the server also serves it at "/".
+        // Works whether we're started from testingFolder/ (../frontend)
+        // or from the repo root (frontend).
+        String frontendDir = findFrontendDir();
+
         Javalin app = Javalin.create(config -> {
             // CORS: lets a website served from a different origin (e.g. a
             // file:// page or another port) call our API without the browser
@@ -47,6 +54,18 @@ public class Main {
             // you'd lock this down in a real deployment.
             config.bundledPlugins.enableCors(cors ->
                     cors.addRule(rule -> rule.anyHost()));
+
+            // Serve frontend/ as static files at "/" (index.html, css/, js/...).
+            // Anything under /api/ is skipped so the API routes always win.
+            if (frontendDir != null) {
+                config.staticFiles.add(staticFiles -> {
+                    staticFiles.hostedPath = "/";
+                    staticFiles.directory = frontendDir;
+                    staticFiles.location = Location.EXTERNAL;
+                    staticFiles.skipFileFunction =
+                            req -> req.getRequestURI().startsWith("/api/");
+                });
+            }
         });
 
         // ---------- Arduino -> server ----------
@@ -140,5 +159,21 @@ public class Main {
         // Otherwise the Arduino on the WiFi network can't reach the server.
         app.start("0.0.0.0", 7070);
         System.out.println("Kiosk server running on port 7070");
+        if (frontendDir != null) {
+            System.out.println("Website: http://localhost:7070");
+        }
+    }
+
+    /** Returns the absolute path of the frontend folder, or null if not found. */
+    private static String findFrontendDir() {
+        for (String candidate : new String[] {"../frontend", "frontend"}) {
+            File dir = new File(candidate);
+            if (dir.isDirectory()) {
+                return dir.toPath().toAbsolutePath().normalize().toString();
+            }
+        }
+        System.out.println("WARNING: frontend folder not found (looked for ../frontend and frontend)."
+                + " The API will still run, but the website will not be served at http://localhost:7070.");
+        return null;
     }
 }

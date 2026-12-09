@@ -114,6 +114,21 @@ The boards connect to the laptop directly over the local network, so the laptop 
 
 Never commit real WiFi credentials. Keep the placeholders in the repository.
 
+## Demo day
+
+The server also serves the website, so one command runs everything on the demo laptop.
+
+1. Connect the laptop and both Arduinos to the same phone hotspot (2.4 GHz).
+2. Find the laptop's IPv4 address (`ipconfig` on Windows). Set `SERVER_IP` to it in both `kiosk_sensor.ino` and `kiosk_sensor_exit.ino`, then upload both sketches.
+3. Start the server:
+   ```
+   cd testingFolder
+   mvn compile exec:java
+   ```
+4. Open `http://localhost:7070` in a browser on the laptop. The page and the live sensor data both come from the server.
+5. If the server says port 7070 is busy, an old server is still running. Close the old server window and start again.
+6. Set the laptop's sleep setting to **Never** so the server keeps running during the demo.
+
 ## Share the site (Cloudflare tunnel)
 
 A website hosted on https cannot call a plain `http://` laptop address, so we expose the server through a Cloudflare quick tunnel. With the server running:
